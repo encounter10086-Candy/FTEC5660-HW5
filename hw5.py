@@ -75,8 +75,19 @@ def answer(llm: Any, instructions: str, item: dict) -> float | None:
     if not data:
         return None
     if data.get("formula"):
+        f = str(data["formula"]).strip()
+        # Preprocess: make the formula calc()-safe
+        f = f.replace("^", "**")           # Python power operator
+        f = f.replace("×", "*").replace("÷", "/")
+        f = f.replace("−", "-")            # unicode minus
+        f = f.replace(",", "")             # thousand separators
+        f = f.replace(" ", "")
         try:
-            return calc(data["formula"])
+            return calc(f)
+        except Exception:
+            pass
+        try:
+            return float(f)
         except Exception:
             pass
     if "answer" in data:
@@ -87,7 +98,8 @@ def answer(llm: Any, instructions: str, item: dict) -> float | None:
 PAL_FORMAT = """
 Reply with JSON only: {"formula": "<arithmetic expression>"}
 The formula must use the actual numbers from the table (no $ or commas).
-Use + - * / ( ). For a percentage, end with *100.
+Use + - * / ( ) and ** for exponents.
+NEVER use ^ for power — write ** instead.
 Do not pre-compute the result — output the formula only.
 Example: {"formula": "(853 - 698) / 698 * 100"}"""
 
@@ -195,6 +207,8 @@ Rules:
    unit (amount vs percentage).
 4. Keep existing good rules.
 5. Be concise but specific.
+6. When writing formulas that use exponents (e.g. CAGR), write ** (double
+   asterisk) — NOT ^ (caret). The analyst's calculator only understands **.
 
 Output ONLY the new instructions as plain text (no JSON, no markdown)."""
     for round_num in range(1, max_rounds + 1):
