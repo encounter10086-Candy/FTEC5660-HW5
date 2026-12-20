@@ -176,6 +176,4 @@ The loop discovered the following parts of Harbour Equity Research's house style
 
 ### 4. Remaining mistake analysis
 
-### 4. Remaining mistake analysis
-
 On the final run, the analyst makes **no remaining mistakes on `test.json`: 100/100 (100.0%)**. All six question kinds (change, growth, share, by how much, average, ratio) are answered correctly because the learned instructions clearly specify each house-style convention, and the PAL-based `answer()` computes formulas exactly with `calc()` without premature rounding.
