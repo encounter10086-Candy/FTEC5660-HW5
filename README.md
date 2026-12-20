@@ -115,21 +115,21 @@ flowchart TD
     A["Start:<br/>initial prompt"] --> B["Score on<br/>check.json<br/>round 0: 56.0"]
     B --> C{"Rounds left and<br/>score <= 95?"}
     C -- "No" --> Z["Return best<br/>instructions<br/>and history"]
-    C -- "Yes" --> D["Score on learn.json<br/>collect wrong rows"]
+    C -- "Yes" --> D["Score on<br/>learn.json<br/>collect<br/>wrong rows"]
     D --> E{"Any wrong rows?"}
     E -- "No" --> Z
     E -- "Yes" --> F["Pick up to 12<br/>diverse mistakes"]
     F --> G["Optimizer writes<br/>new instructions"]
     G --> H{"Valid and no<br/>rounding rule?"}
-    H -- "No" --> I["Record kept = False"]
+    H -- "No" --> I["Record kept =<br/>False"]
     I --> C
     H -- "Yes" --> J["Score candidate<br/>on check.json"]
     J --> K{"Improves by<br/>> 1.0 point?"}
     K -- "Yes" --> L["Keep as best"]
-    K -- "No" --> M["Discard candidate"]
+    K -- "No" --> M["Discard<br/>candidate"]
     L --> C
     M --> C
-    Z --> Y["Score best on test.json"]
+    Z --> Y["Score best on<br/>test.json"]
 ```
 
 **Loop description.**
