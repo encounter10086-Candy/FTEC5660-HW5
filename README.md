@@ -112,24 +112,24 @@ questions and the desks' answers were written for this course.
 
 ```mermaid
 flowchart TD
-    A[INITIAL_INSTRUCTIONS] --> B["score(llm, best, check.json)<br/>best_check = 56.0; history round 0"]
-    B --> C{"round <= 5 and<br/>best_check <= 95?"}
-    C -- "No (score > 95 or max rounds)" --> H[Return best and history]
-    C -- "Yes" --> D["score(llm, best, learn.json)<br/>collect wrong rows (correct == 0)"]
+    A["Start: initial prompt"] --> B["Score on check.json<br/>round 0: 56.0"]
+    B --> C{"Rounds left and<br/>score <= 95?"}
+    C -- "No" --> Z["Return best instructions<br/>and history"]
+    C -- "Yes" --> D["Score on learn.json<br/>collect wrong rows"]
     D --> E{"Any wrong rows?"}
-    E -- No --> H
-    E -- Yes --> F["select_diverse_mistakes(wrong, max_n=12)<br/>round-robin across question_kind"]
-    F --> G["llm_creative optimizer call<br/>system rules + current instructions + 12 mistakes"]
-    G --> I{"Valid output len >= 30<br/>and no bad rounding rule?"}
-    I -- No --> J["Record kept=False and continue"]
-    J --> C
-    I -- Yes --> K["score(llm, new_instructions, check.json)<br/>new_check"]
-    K --> L{"new_check > best_check + MARGIN<br/>(MARGIN = 1.0)?"}
-    L -- Yes --> M["Keep: best = new; best_check = new_check<br/>history kept=True"]
-    L -- No --> N["Discard candidate<br/>history kept=False"]
+    E -- "No" --> Z
+    E -- "Yes" --> F["Pick up to 12<br/>diverse mistakes"]
+    F --> G["Optimizer writes<br/>new instructions"]
+    G --> H{"Valid and no<br/>rounding rule?"}
+    H -- "No" --> I["Record kept = False"]
+    I --> C
+    H -- "Yes" --> J["Score candidate<br/>on check.json"]
+    J --> K{"Improves by<br/>> 1.0 point?"}
+    K -- "Yes" --> L["Keep as best"]
+    K -- "No" --> M["Discard candidate"]
+    L --> C
     M --> C
-    N --> C
-    H --> O["score(llm, best, test.json)<br/>writes results.csv and final score"]
+    Z --> Y["Score best on test.json"]
 ```
 
 **Loop description.**
