@@ -51,6 +51,8 @@ WORKERS = 16        # questions answered at the same time
 INITIAL_INSTRUCTIONS = (
     "You are an analyst at an equity research desk. You answer questions "
     "about a company's annual report. Use the table and the text."
+    "Think step by step about which numbers to use and which operation "
+    "gives the answer the desk wants."
 )
 
 # The reply format is added after the instructions on every call.
@@ -67,10 +69,76 @@ def answer(llm: Any, instructions: str, item: dict) -> float | None:
     This simple version makes one call. You may change it, e.g. ask for a
     formula and compute it with calc(formula), the provided calculator.
     """
-    reply = ask(llm, instructions + "\n" + ANSWER_FORMAT,
+    reply = ask(llm, instructions + "\n" + PAL_FORMAT,
                 item["report"] + "\n\nQUESTION: " + item["question"])
-    return to_float(parse_json(reply).get("answer"))
+    data = parse_json(reply)
+    if not data:
+        return None
+    if data.get("formula"):
+        try:
+            return calc(data["formula"])
+        except Exception:
+            pass
+    if "answer" in data:
+        return to_float(data["answer"])
+    return None
+    # return to_float(parse_json(reply).get("answer"))
 
+PAL_FORMAT = """
+Reply with JSON only: {"formula": "<arithmetic expression>"}
+The formula must use the actual numbers from the table (no $ or commas).
+Use + - * / ( ). For a percentage, end with *100.
+Do not pre-compute the result — output the formula only.
+Example: {"formula": "(853 - 698) / 698 * 100"}"""
+
+def question_kind(q: str) -> str:
+    ql = q.lower()
+    if "by how much" in ql:
+        return "by how much"
+    if "as a share of" in ql:
+        return "share"
+    if "growth in" in ql:
+        return "growth"
+    if "average" in ql:
+        return "average"
+    if "ratio of" in ql:
+        return "ratio"
+    if "change in" in ql:
+        return "change"
+    return "other"
+
+def select_diverse_mistakes(wrong: list[dict], max_n: int = 12) -> list[dict]:
+    from collections import defaultdict
+    by_kind: dict[str, list[dict]] = defaultdict(list)
+    for r in wrong:
+        by_kind[question_kind(r["question"])].append(r)
+    kinds = list(by_kind.keys())
+    selected: list[dict] = []
+    while len(selected) < max_n:
+        added = False
+        for k in kinds:
+            if by_kind[k] and len(selected) < max_n:
+                selected.append(by_kind[k].pop(0))
+                added = True
+        if not added:
+            break
+    return selected
+
+def has_bad_rounding(text: str) -> bool:
+    tl = text.lower()
+    for m in re.finditer(r"round(?:ing)?\s+to\s+\d+\s*decimal", tl):
+        prefix = tl[max(0, m.start() - 40):m.start()]
+        if not any(n in prefix for n in ["do not ", "don't ", "never ", "not ", "no "]):
+            return True
+    for m in re.finditer(
+        r"round(?:ing)?\s+to\s+(the\s+)?(nearest|one|two|three|zero)\s+decimal", tl
+    ):
+        prefix = tl[max(0, m.start() - 40):m.start()]
+        if not any(n in prefix for n in ["do not ", "don't ", "never ", "not ", "no "]):
+            return True
+    return False
+
+MARGIN = 1.5
 
 def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
             max_rounds: int = MAX_ROUNDS) -> tuple[str, list[dict]]:
@@ -98,7 +166,90 @@ def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
     """
     ### YOUR CODE HERE
     history: list[dict] = []
-    return INITIAL_INSTRUCTIONS, history
+    best = INITIAL_INSTRUCTIONS
+    best_check, _ = score(llm, best, check)
+    print(f"[init] check={best_check:.2f}")
+
+    history.append({
+        "round": 0, "check_score": best_check,
+        "kept": True, "instructions": best,
+    })
+
+    optimizer_system = """You are an optimizer for an LLM analyst at an equity research desk.
+
+The analyst answers questions about annual report tables. Each desk has its own
+hidden house style: e.g. whether "change" is an amount or a percentage; whether
+"growth from Y1 to Y2" is the total or the average per year; what sign
+convention is used; whether a share is in % or decimals.
+
+You will see CURRENT INSTRUCTIONS and MISTAKES (wrong answers with the desk's
+correct answers). Write NEW instructions that fix these mistakes while
+preserving what already works.
+
+Rules:
+1. Write GENERAL rules per KIND of question (change, growth, share, by how
+   much, average, ratio). No company-specific rules.
+2. Do NOT add rounding rules. Exact formulas required (tolerance 0.5% or 0.01).
+   Never write "round to N decimals".
+3. Focus on: the formula (which numbers, which operations), the sign, and the
+   unit (amount vs percentage).
+4. Keep existing good rules.
+5. Be concise but specific.
+
+Output ONLY the new instructions as plain text (no JSON, no markdown)."""
+    for round_num in range(1, max_rounds + 1):
+        if best_check > 95:
+            print(f"[round {round_num}] score {best_check:.2f} > 95, stopping")
+            break
+
+        # 1. Find mistakes on learn
+        _, learn_rows = score(llm, best, learn)
+        wrong = [r for r in learn_rows if r["correct"] == 0]
+        if not wrong:
+            print(f"[round {round_num}] no mistakes on learn, stopping")
+            break
+
+        # 2. Select diverse mistakes, build prompt
+        selected = select_diverse_mistakes(wrong, max_n=12)
+        mistakes_text = "\n\n---\n\n".join(
+            f"[Kind: {question_kind(r['question'])}]\n{mistake_text(r)}"
+            for r in selected
+        )
+        prompt = (f"CURRENT INSTRUCTIONS:\n{best}\n\n"
+                  f"MISTAKES ({len(wrong)} wrong on learn.json; "
+                  f"showing {len(selected)}):\n\n{mistakes_text}\n\n"
+                  f"Write improved instructions that fix these mistakes.")
+
+        # 3. Ask optimizer
+        new_instructions = ask(llm_creative, optimizer_system, prompt).strip()
+
+        if not new_instructions or len(new_instructions) < 30:
+            print(f"[round {round_num}] invalid optimizer output")
+            history.append({"round": round_num, "check_score": best_check,
+                            "kept": False, "instructions": new_instructions})
+            continue
+
+        # 4. Safety: reject rounding rules
+        if has_bad_rounding(new_instructions):
+            print(f"[round {round_num}] rejected: rounding rule")
+            history.append({"round": round_num, "check_score": best_check,
+                            "kept": False, "instructions": new_instructions})
+            continue
+
+        # 5. Score on check; keep only if better by MARGIN
+        new_check, _ = score(llm, new_instructions, check)
+        kept = new_check > best_check + MARGIN
+        print(f"[round {round_num}] check={new_check:.2f} "
+              f"best={best_check:.2f} kept={kept}")
+        history.append({"round": round_num, "check_score": new_check,
+                        "kept": kept, "instructions": new_instructions})
+
+        if kept:
+            best = new_instructions
+            best_check = new_check
+
+    return best, history
+    # return INITIAL_INSTRUCTIONS, history
 
 
 # Everything below is provided. No edits are needed.
