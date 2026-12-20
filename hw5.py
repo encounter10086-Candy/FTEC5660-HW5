@@ -69,8 +69,13 @@ def answer(llm: Any, instructions: str, item: dict) -> float | None:
     This simple version makes one call. You may change it, e.g. ask for a
     formula and compute it with calc(formula), the provided calculator.
     """
-    reply = ask(llm, instructions + "\n" + PAL_FORMAT,
-                item["report"] + "\n\nQUESTION: " + item["question"])
+    for attempt in range(2):  # 最多 2 次尝试
+        reply = ask(llm, instructions + "\n" + PAL_FORMAT,
+                    item["report"] + "\n\nQUESTION: " + item["question"])
+        if reply and reply.strip():
+            break
+        time.sleep(1.5)
+
     data = parse_json(reply)
     if not data:
         return None
@@ -150,7 +155,7 @@ def has_bad_rounding(text: str) -> bool:
             return True
     return False
 
-MARGIN = 1.5
+MARGIN = 1.0
 
 def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
             max_rounds: int = MAX_ROUNDS) -> tuple[str, list[dict]]:
