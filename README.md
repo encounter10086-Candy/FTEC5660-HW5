@@ -112,9 +112,9 @@ questions and the desks' answers were written for this course.
 
 ```mermaid
 flowchart TD
-    A["Start: initial prompt"] --> B["Score on check.json<br/>round 0: 56.0"]
+    A["Start:<br/>initial prompt"] --> B["Score on<br/>check.json<br/>round 0: 56.0"]
     B --> C{"Rounds left and<br/>score <= 95?"}
-    C -- "No" --> Z["Return best instructions<br/>and history"]
+    C -- "No" --> Z["Return best<br/>instructions<br/>and history"]
     C -- "Yes" --> D["Score on learn.json<br/>collect wrong rows"]
     D --> E{"Any wrong rows?"}
     E -- "No" --> Z
