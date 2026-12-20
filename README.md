@@ -177,3 +177,13 @@ The loop discovered the following parts of Harbour Equity Research's house style
 ### 4. Remaining mistake analysis
 
 On the final run, the analyst makes **no remaining mistakes on `test.json`: 100/100 (100.0%)**. All six question kinds (change, growth, share, by how much, average, ratio) are answered correctly because the learned instructions clearly specify each house-style convention, and the PAL-based `answer()` computes formulas exactly with `calc()` without premature rounding.
+
+## Reflection: Human–AI Collaboration
+
+The deepest question in human–AI collaboration is less about capability than about agency. As AI systems become fluent at answering, drafting, and optimizing, the most tempting failure mode is cognitive outsourcing: delegating not just execution, but judgment itself to a system that operates faster than our patience. Convenience quietly erodes the muscles of independent thought, because judgment grows only when we repeatedly confront ambiguity and bear the consequences of our choices.
+
+A principled partnership should therefore treat AI as a mirror and a scaffold, not an oracle. A mirror reveals the gaps in our own reasoning; a scaffold expands what we can reach while keeping the structure visible. Practically, this means keeping *intent and criteria* on the human side while delegating *exploration and execution* to the machine. Before outsourcing, we should be able to articulate what counts as a good answer, which trade-offs matter, and which errors are unacceptable. If we cannot articulate those criteria, the problem is not yet ready for delegation; handing it to AI early merely hides uncertainty instead of resolving it.
+
+To ensure that AI expands rather than diminishes human potential, collaboration also needs room for productive friction. A system that always provides an immediate answer invites passive acceptance, whereas one that challenges assumptions, surfaces competing interpretations, or asks for justification keeps the user intellectually active. Freedom in the age of AI is not the absence of effort; it is the retention of the capacity to question, refuse, and reframe—to ask not only “how do I get this result?” but “should this be the goal at all?”
+
+Ultimately, building and using agents should elevate human work rather than replace its center. When AI handles the “how,” humans must remain responsible for the “why” and the “whether.” Preserving that division of labor keeps intelligence—human and artificial alike—mutually amplifying rather than mutually diminishing.
